@@ -3,7 +3,12 @@
 A small Python tool that computes the discounted levelised cost of energy (LCOE)
 of a wind project and shows how it responds to CAPEX, OPEX, capacity factor,
 discount rate and lifetime. It runs from the command line or as an interactive
-web app.
+web app, in English or French.
+
+**Try it online: [wind-lcoe.streamlit.app](https://wind-lcoe.streamlit.app/)**
+(French: [wind-lcoe.streamlit.app/?lang=fr](https://wind-lcoe.streamlit.app/?lang=fr)).
+The free hosting puts the app to sleep when nobody uses it; the first visit
+after a pause can take about half a minute to wake it.
 
 It is a learning project: the model is deliberately simple, every input is either
 sourced or marked as an assumption, and the limits are listed below.
