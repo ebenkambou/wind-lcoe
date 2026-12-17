@@ -1,0 +1,6 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+# runs in other currencies use your own inputs; only the USD base case is published
+outputs/*/

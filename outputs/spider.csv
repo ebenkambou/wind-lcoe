@@ -1,0 +1,29 @@
+field,input,input_change,input_value,lcoe,lcoe_change
+capex_per_kw,CAPEX,-0.3,728.7,34.4246,-0.2072
+capex_per_kw,CAPEX,-0.2,832.8,37.4238,-0.1381
+capex_per_kw,CAPEX,-0.1,936.9,40.423,-0.0691
+capex_per_kw,CAPEX,0.0,1041.0,43.4222,0.0
+capex_per_kw,CAPEX,0.1,1145.1,46.4214,0.0691
+capex_per_kw,CAPEX,0.2,1249.2,49.4207,0.1381
+capex_per_kw,CAPEX,0.3,1353.3,52.4199,0.2072
+opex_per_kw_year,OPEX,-0.3,28.0,39.3932,-0.0928
+opex_per_kw_year,OPEX,-0.2,32.0,40.7362,-0.0619
+opex_per_kw_year,OPEX,-0.1,36.0,42.0792,-0.0309
+opex_per_kw_year,OPEX,0.0,40.0,43.4222,0.0
+opex_per_kw_year,OPEX,0.1,44.0,44.7652,0.0309
+opex_per_kw_year,OPEX,0.2,48.0,46.1082,0.0619
+opex_per_kw_year,OPEX,0.3,52.0,47.4512,0.0928
+capacity_factor,Capacity factor,-0.3,0.238,62.0317,0.4286
+capacity_factor,Capacity factor,-0.2,0.272,54.2778,0.25
+capacity_factor,Capacity factor,-0.1,0.306,48.2469,0.1111
+capacity_factor,Capacity factor,0.0,0.34,43.4222,0.0
+capacity_factor,Capacity factor,0.1,0.374,39.4747,-0.0909
+capacity_factor,Capacity factor,0.2,0.408,36.1852,-0.1667
+capacity_factor,Capacity factor,0.3,0.442,33.4017,-0.2308
+discount_rate,Discount rate,-0.3,0.049,37.9811,-0.1253
+discount_rate,Discount rate,-0.2,0.056,39.7411,-0.0848
+discount_rate,Discount rate,-0.1,0.063,41.5558,-0.043
+discount_rate,Discount rate,0.0,0.07,43.4222,0.0
+discount_rate,Discount rate,0.1,0.077,45.3374,0.0441
+discount_rate,Discount rate,0.2,0.084,47.2982,0.0893
+discount_rate,Discount rate,0.3,0.091,49.3017,0.1354

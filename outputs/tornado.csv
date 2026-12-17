@@ -1,0 +1,6 @@
+field,input,base_value,low_value,high_value,lcoe_at_low,lcoe_at_high,lcoe_base,range
+capacity_factor,Capacity factor,0.34,0.272,0.408,54.2778,36.1852,43.4222,18.0926
+capex_per_kw,CAPEX,1041.0,832.8,1249.2,37.4238,49.4207,43.4222,11.9969
+discount_rate,Discount rate,0.07,0.056,0.084,39.7411,47.2982,43.4222,7.5571
+opex_per_kw_year,OPEX,40.0,32.0,48.0,40.7362,46.1082,43.4222,5.372
+lifetime_years,Lifetime,25.0,20.0,30.0,46.4219,41.5963,43.4222,4.8256
