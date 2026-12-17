@@ -17,6 +17,7 @@ from lcoe.defaults import (
     IRENA_2024_CAPEX_P5_P95_USD_PER_KW,
     IRENA_2024_ONSHORE_LCOE_USD_PER_MWH,
 )
+from lcoe.currency import RATES_2024, convert, per_usd
 from lcoe.i18n import LANGUAGES, NNBSP, TEXT, in_sentence, label, num, pct, value_text
 from lcoe.model import WindProject, annual_energy_mwh, annual_opex, lcoe, lcoe_components, total_capex
 from lcoe.sensitivity import grid_axes, grid_table, spider_table, tornado_table
@@ -35,8 +36,14 @@ st.set_page_config(page_title=T["page_title"], page_icon="🌬️", layout="wide
 CSS = """
 <style>
 #MainMenu, [data-testid="stDecoration"], footer {display: none !important;}
-[data-testid="stHeader"] {background: transparent;}
-.block-container {max-width: 1180px; padding-top: 2.6rem; padding-bottom: 3rem;}
+/* Opaque header: the sidebar button and the hosting toolbar never sit on top of the content. */
+[data-testid="stHeader"] {background: rgba(255,255,255,.96); backdrop-filter: blur(6px);}
+/* Charts keep a readable width on phones and scroll sideways instead of squeezing. */
+[class*="st-key-chart-"] {overflow-x: auto; overflow-y: hidden; -webkit-overflow-scrolling: touch;}
+.st-key-chart-spider .vega-embed, .st-key-chart-grid .vega-embed {min-width: 620px;}
+.swipe {display: none; font-size: .8rem; color: #666; margin: -.2rem 0 .4rem 0;}
+@media (max-width: 680px) {.swipe {display: block;}}
+.block-container {max-width: 1180px; padding-top: 4.4rem; padding-bottom: 3rem;}
 html, body, [class*="css"] {font-feature-settings: "tnum" 1;}
 h1, h2, h3 {letter-spacing: -0.015em;}
 
@@ -94,6 +101,8 @@ st.markdown(CSS, unsafe_allow_html=True)
 
 DEFAULTS = {
     "currency": BASE_CURRENCY,
+    "cost_currency": BASE_CURRENCY,  # currency the CAPEX and OPEX values are in
+    "costs_edited": False,  # True once the user types costs by hand
     "capacity": float(BASE_CASE.capacity_mw),
     "capex": float(BASE_CASE.capex_per_kw),
     "opex": float(BASE_CASE.opex_per_kw_year),
@@ -135,6 +144,31 @@ def synced_slider(key: str, label_text: str, options: list, **kwargs):
     return st.session_state[key]
 
 
+def _code(text: str) -> str | None:
+    code = text.strip().upper()
+    return code if re.fullmatch(r"[A-Z]{3}", code) else None
+
+
+def on_currency_change() -> None:
+    """Convert the costs to the new currency when a 2024 rate is available."""
+    new, old = _code(st.session_state["currency"]), st.session_state["cost_currency"]
+    if new is None or new == old:
+        return
+    factor = convert(1.0, old, new)
+    if factor is not None:
+        st.session_state["capex"] *= factor
+        st.session_state["opex"] *= factor
+        st.session_state["cost_currency"] = new
+
+
+def on_cost_change() -> None:
+    """Costs typed by hand are in the currency shown."""
+    st.session_state["costs_edited"] = True
+    code = _code(st.session_state["currency"])
+    if code:
+        st.session_state["cost_currency"] = code
+
+
 def html(text: str) -> None:
     st.markdown(text, unsafe_allow_html=True)
 
@@ -145,19 +179,23 @@ with st.sidebar:
                          on_change=set_language, label_visibility="collapsed", required=True)
     html(f'<div class="side-title">{T["side_title"]}</div><div class="side-sub">{T["side_sub"]}</div>')
 
-    raw_currency = st.text_input(T["currency"], key="currency", max_chars=3, help=T["currency_help"])
-    currency = raw_currency.strip().upper()
-    if not re.fullmatch(r"[A-Z]{3}", currency):
+    raw_currency = st.text_input(T["currency"], key="currency", help=T["currency_help"],
+                                 on_change=on_currency_change)
+    currency = _code(raw_currency)
+    if currency is None:
         st.error(T["currency_bad"])
-        currency = BASE_CURRENCY
-    elif currency != BASE_CURRENCY:
-        st.warning(T["currency_warn"].format(cur=currency))
+        currency = st.session_state["cost_currency"]
+    elif currency != st.session_state["cost_currency"]:
+        st.warning(T["no_rate"].format(cur=currency, from_cur=st.session_state["cost_currency"]))
+    elif currency in RATES_2024 and not st.session_state["costs_edited"]:
+        rate = RATES_2024[currency]
+        st.caption(T["converted"].format(rate=num(rate.per_usd, 4, lang), cur=currency, src=rate.source))
 
     html(f'<div class="side-h">{T["costs"]}</div>')
     capex = st.number_input(T["capex"].format(cur=currency), key="capex", min_value=0.0, step=10.0,
-                            format="%.0f", help=T["capex_help"])
+                            format="%.0f", help=T["capex_help"], on_change=on_cost_change)
     opex = st.number_input(T["opex"].format(cur=currency), key="opex", min_value=0.0, step=1.0,
-                           format="%.0f", help=T["opex_help"])
+                           format="%.0f", help=T["opex_help"], on_change=on_cost_change)
 
     html(f'<div class="side-h">{T["resource"]}</div>')
     cf = synced_slider("cf", T["cf"], CF_OPTIONS, help=T["cf_help"],
@@ -178,7 +216,7 @@ except ValueError as error:
     st.error(T["invalid"].format(err=error))
     st.stop()
 
-is_usd = currency == BASE_CURRENCY
+fx = per_usd(currency)  # units of the shown currency per USD (2024 average), or None
 parts = lcoe_components(project)
 value = parts["total"]
 base_value = lcoe(BASE_CASE)
@@ -198,8 +236,8 @@ def money(amount: float) -> str:
 html(f'<div class="eyebrow">{T["eyebrow"]}</div><div class="title">{T["title"]}</div>'
      f'<div class="lede">{T["lede"]}</div>')
 
-if is_usd and abs(value - base_value) > 0.05:
-    delta = T["delta"].format(d=num(value - base_value, 1, lang, sign=True), b=num(base_value, 1, lang))
+if fx is not None and abs(value - base_value * fx) > 0.05:
+    delta = T["delta"].format(d=num(value - base_value * fx, 1, lang, sign=True), b=num(base_value * fx, 1, lang))
 else:
     delta = T["per_kwh"].format(v=num(value / 1000, 4, lang), cur=currency)
 
@@ -232,8 +270,11 @@ html(f"""
 </div>
 """)
 
-if is_usd:
-    html(f'<div class="ref">{T["ref"].format(irena=IRENA_2024_ONSHORE_LCOE_USD_PER_MWH, url=IRENA_URL)}</div>')
+if fx is not None:
+    ref = T["ref"].format(irena=IRENA_2024_ONSHORE_LCOE_USD_PER_MWH, url=IRENA_URL)
+    if currency != BASE_CURRENCY:
+        ref += T["ref_conv"].format(v=num(IRENA_2024_ONSHORE_LCOE_USD_PER_MWH * fx, 0, lang), cur=currency)
+    html(f'<div class="ref">{ref}</div>')
 else:
     html(f'<div class="ref">{T["ref_other"].format(cur=currency)}</div>')
 
@@ -262,7 +303,8 @@ with tab_tornado:
         s=s, name=in_sentence(top["field"], lang), cur=currency,
         lo=num(min(top["lcoe_at_low"], top["lcoe_at_high"]), 1, lang),
         hi=num(max(top["lcoe_at_low"], top["lcoe_at_high"]), 1, lang)) + "</div>")
-    st.altair_chart(web_charts.tornado(table, project, swing, currency, lang), width="stretch")
+    with st.container(key="chart-tornado"):
+        st.altair_chart(web_charts.tornado(table, project, swing, currency, lang), width="stretch")
     html(f'<div class="note">{T["tornado_note"]}</div>')
     shown = pd.DataFrame({
         T["tt_input"]: [label(f, lang) for f in table["field"]],
@@ -281,7 +323,9 @@ with tab_spider:
     html('<div class="takeaway">' + T["spider_take"].format(
         up=pct(cf_rows.get(-0.2, float("nan")), 0, lang), down=pct(-cf_rows.get(0.2, float("nan")), 0, lang))
         + "</div>")
-    st.altair_chart(web_charts.spider(spider, project, currency, lang), width="stretch")
+    html(f'<div class="swipe">{T["swipe"]}</div>')
+    with st.container(key="chart-spider"):
+        st.altair_chart(web_charts.spider(spider, project, currency, lang), width="stretch")
     html(f'<div class="note">{T["spider_note"]}</div>')
     shown = pd.DataFrame({
         T["tt_input"]: [label(f, lang) for f in spider["field"]],
@@ -297,11 +341,14 @@ with tab_grid:
     capex_values, cf_values = grid_axes(project)
     grid = grid_table(project, capex_values, cf_values)
     html(f'<div class="takeaway">{T["grid_take"]}</div>')
-    st.altair_chart(web_charts.heatmap(grid, project, currency, lang), width="stretch")
+    html(f'<div class="swipe">{T["swipe"]}</div>')
+    with st.container(key="chart-grid"):
+        st.altair_chart(web_charts.heatmap(grid, project, currency, lang), width="stretch")
     note = T["grid_note"].format(cur=currency)
-    if is_usd:
+    if fx is not None:
         p5, p95 = IRENA_2024_CAPEX_P5_P95_USD_PER_KW
-        note += T["grid_irena"].format(p5=num(p5, 0, lang), p95=num(p95, 0, lang))
+        note += T["grid_irena"].format(p5=num(p5 * fx, 0, lang), p95=num(p95 * fx, 0, lang), cur=currency,
+                                       conv="" if currency == BASE_CURRENCY else T["converted_short"])
     html(f'<div class="note">{note}</div>')
     flat = grid.reset_index().melt(id_vars="capacity_factor", var_name="capex_per_kw", value_name="lcoe").round(3)
     flat.columns = [label("capacity_factor", lang), f"CAPEX ({currency}/kW)", f"LCOE ({currency}/MWh)"]

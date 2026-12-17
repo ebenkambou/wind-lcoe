@@ -28,12 +28,30 @@ def test_base_case_runs_and_shows_lcoe():
     assert "34 USD/MWh" in html(at)  # IRENA reference shown in USD
 
 
-def test_other_currency_warns_and_drops_irena_reference():
-    at = run(currency="mad", capex=10000.0, opex=400.0)
+def test_supported_currency_converts_base_case_at_2024_rate():
+    at = run()
+    at.text_input(key="currency").set_value("mad").run()
     assert not at.exception
-    assert any("not converted" in w.value for w in at.warning)
-    assert "MAD/MWh" in html(at)
+    assert at.session_state["capex"] == pytest.approx(1041 * 9.94235921679198)
+    assert at.session_state["cost_currency"] == "MAD"
+    assert any("9.9424 MAD" in c.value for c in at.caption)
+    page = html(at)
+    assert "431.7<span" in page and "MAD/MWh" in page  # 43.42 USD/MWh x 9.9424
+    assert "34 USD/MWh" in page and "338 MAD/MWh" in page
+    at.text_input(key="currency").set_value("EUR").run()  # MAD -> EUR goes through USD
+    assert at.session_state["capex"] == pytest.approx(1041 / 1.08238046875)
+
+
+def test_unsupported_currency_asks_for_own_costs():
+    at = run()
+    at.text_input(key="currency").set_value("XOF").run()
+    assert not at.exception
+    assert at.session_state["capex"] == pytest.approx(1041)
+    assert any("still in USD" in w.value for w in at.warning)
     assert "34 USD/MWh" not in html(at)
+    at.number_input(key="capex").set_value(650000.0).run()
+    assert not at.warning
+    assert at.session_state["cost_currency"] == "XOF"
 
 
 def test_invalid_currency_falls_back_to_usd():

@@ -70,9 +70,15 @@ TEXT = {
         "side_sub": "Base case: IRENA 2024 global averages and stated assumptions.",
         "language": "Language",
         "currency": "Currency",
-        "currency_help": "Three-letter code. Nothing is converted: costs are read in this currency.",
+        "currency_help": "Three-letter code. USD, EUR and MAD convert the base case at the 2024 average "
+                         "exchange rate; for any other code, enter your own costs.",
         "currency_bad": "Use a three-letter code, e.g. USD, EUR, MAD.",
-        "currency_warn": "The base-case costs are in USD and are not converted. Enter CAPEX and OPEX in {cur}.",
+        "converted": "Base case converted at the 2024 average rate: 1 USD = {rate} {cur} ({src}). It is the "
+                     "same average project expressed in {cur}, not a local cost estimate.",
+        "no_rate": "The costs are still in {from_cur}: this tool converts only between USD, EUR and MAD. "
+                   "Enter CAPEX and OPEX in {cur}.",
+        "ref_conv": " At the 2024 average rate this is about <b>{v} {cur}/MWh</b>.",
+        "converted_short": " (converted at the 2024 average rate)",
         "costs": "Costs",
         "capex": "CAPEX ({cur}/kW)",
         "capex_help": "Total installed cost per kW, paid at the start (year 0).",
@@ -108,6 +114,7 @@ TEXT = {
                 "above zero to see the sensitivity charts.",
         "tabs": ["Sensitivity", "Input sweep", "CAPEX × capacity factor", "Method and sources"],
         "data": "Data",
+        "swipe": "Swipe sideways to see the whole chart →",
         "download": "Download CSV",
         "swing": "Change applied to each input",
         "tornado_take": "With ±{s} on each input, one at a time, <b>{name}</b> moves the LCOE the most: from "
@@ -121,8 +128,8 @@ TEXT = {
         "grid_take": "The two inputs that matter most, moved together. A costlier project on a windier site can "
                      "beat a cheaper one on an average site.",
         "grid_note": "LCOE in {cur}/MWh. The outlined cell is the current case.",
-        "grid_irena": " For scale, IRENA reports 5th to 95th percentile installed costs of {p5} to {p95} USD/kW "
-                      "for onshore wind in 2024.",
+        "grid_irena": " For scale, IRENA reports 5th to 95th percentile installed costs of {p5} to {p95} {cur}/kW "
+                      "for onshore wind in 2024{conv}.",
         "formula": "Formula",
         "formula_text": "Costs and energy are both discounted, so the LCOE is the constant price per MWh that "
                         "makes the project’s net present value zero at the discount rate <i>r</i>.",
@@ -172,10 +179,15 @@ TEXT = {
         "side_sub": "Cas de base : moyennes mondiales IRENA 2024 et hypothèses indiquées.",
         "language": "Langue",
         "currency": "Devise",
-        "currency_help": "Code à trois lettres. Rien n’est converti : les coûts sont lus dans cette devise.",
+        "currency_help": "Code à trois lettres. USD, EUR et MAD convertissent le cas de base au taux de change "
+                         "moyen de 2024 ; pour tout autre code, saisissez vos propres coûts.",
         "currency_bad": "Utilisez un code à trois lettres, par exemple USD, EUR, MAD.",
-        "currency_warn": "Les coûts du cas de base sont en USD et ne sont pas convertis. Saisissez le CAPEX et "
-                         "l’OPEX en {cur}.",
+        "converted": "Cas de base converti au taux moyen de 2024 : 1 USD = {rate} {cur} ({src}). C’est le même "
+                     "projet moyen exprimé en {cur}, pas une estimation de coût locale.",
+        "no_rate": "Les coûts sont encore en {from_cur} : cet outil ne convertit qu’entre USD, EUR et MAD. "
+                   "Saisissez le CAPEX et l’OPEX en {cur}.",
+        "ref_conv": " Au taux moyen de 2024, cela fait environ <b>{v} {cur}/MWh</b>.",
+        "converted_short": " (convertis au taux moyen de 2024)",
         "costs": "Coûts",
         "capex": "CAPEX ({cur}/kW)",
         "capex_help": "Coût total d’installation par kW, payé au départ (année 0).",
@@ -213,6 +225,7 @@ TEXT = {
                 "supérieur à zéro pour voir les graphiques de sensibilité.",
         "tabs": ["Sensibilité", "Balayage des entrées", "CAPEX × facteur de charge", "Méthode et sources"],
         "data": "Données",
+        "swipe": "Faites glisser sur le côté pour voir tout le graphique →",
         "download": "Télécharger le CSV",
         "swing": "Variation appliquée à chaque entrée",
         "tornado_take": "Avec ±{s} sur chaque entrée, une à la fois, c’est <b>{name}</b> qui fait le plus varier "
@@ -228,8 +241,8 @@ TEXT = {
         "grid_take": "Les deux entrées les plus influentes, modifiées ensemble. Un projet plus cher sur un site "
                      "plus venté peut battre un projet moins cher sur un site moyen.",
         "grid_note": "LCOE en {cur}/MWh. La case encadrée correspond au cas actuel.",
-        "grid_irena": " Pour situer, l’IRENA indique des coûts d’installation de {p5} à {p95} USD/kW (5e et 95e "
-                      "centiles) pour l’éolien terrestre en 2024.",
+        "grid_irena": " Pour situer, l’IRENA indique des coûts d’installation de {p5} à {p95} {cur}/kW (5e et 95e "
+                      "centiles) pour l’éolien terrestre en 2024{conv}.",
         "formula": "Formule",
         "formula_text": "Les coûts et l’énergie sont tous deux actualisés : le LCOE est donc le prix constant par "
                         "MWh qui rend nulle la valeur actuelle nette du projet au taux d’actualisation <i>r</i>.",

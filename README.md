@@ -31,7 +31,7 @@ python -m venv .venv
 pip install -r requirements.txt
 
 python -m lcoe                 # base case, writes charts and CSV files to outputs/
-python -m pytest -q            # 40 tests
+python -m pytest -q            # 44 tests
 ```
 
 Change any input from the command line:
@@ -61,7 +61,14 @@ The app is in English and French: switch in the side panel, or open it with
 `?lang=fr` at the end of the address. French uses the decimal comma and French
 number spacing (43,4 USD/MWh; 1 041 USD/kW).
 
-### Other currencies
+In the web app, USD, EUR and MAD are converted automatically. The base case
+is in 2024 US dollars, so it is converted at the 2024 annual average rate, not
+at today's rate: 1 EUR = 1.0824 USD (ECB reference rate) and 1 USD = 9.9424 MAD
+(IMF Exchange Rates dataset). The result is the same average project expressed
+in another currency, not a local cost estimate. Any other code keeps the costs
+as they are and asks for your own CAPEX and OPEX.
+
+### Other currencies (command line)
 
 The formula does not depend on the currency: the LCOE comes out in the
 currency of CAPEX and OPEX. `--currency` sets that currency for every label:
@@ -176,6 +183,7 @@ lcoe/
   sensitivity.py  tornado, spider and grid tables (pandas)
   palette.py      chart colours shared by the PNG and web charts
   i18n.py         English and French text and number formats for the web app
+  currency.py     2024 average exchange rates (ECB, IMF) and conversion
   plots.py        static charts (matplotlib)
   web_charts.py   interactive charts for the web app (Altair)
   cli.py          command-line interface, currency option
@@ -186,6 +194,7 @@ tests/
   test_cli.py     default run, currency rules, report
   test_app.py     headless runs of the web app, edge cases, language switch
   test_i18n.py    translations complete, number formats
+  test_currency.py  rates match their sources, conversions
 outputs/          charts (PNG) and data (CSV) from the base case
 ```
 

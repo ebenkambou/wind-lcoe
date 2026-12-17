@@ -84,7 +84,8 @@ def tornado(table: pd.DataFrame, project: WindProject, swing: float, currency: s
                               labelExpr=_number_axis(lang))),
         x2="lcoe:Q",
         y=y,
-        color=alt.Color("effect:N", title=None,
+        # Legend below the axis, so it never meets the base-case label above the bars.
+        color=alt.Color("effect:N", legend=alt.Legend(title=None, orient="bottom", offset=18),
                         scale=alt.Scale(domain=[t["lowers"], t["raises"]], range=[LOWER, HIGHER])),
         tooltip=tooltip,
     )
