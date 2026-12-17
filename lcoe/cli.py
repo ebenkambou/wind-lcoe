@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import argparse
-import math
 import re
 from pathlib import Path
 
@@ -16,7 +15,7 @@ from .defaults import (
     format_value,
 )
 from .model import WindProject, annual_energy_mwh, lcoe_components, total_capex
-from .sensitivity import grid_table, spider_table, tornado_table
+from .sensitivity import grid_axes, grid_table, nice_step, spider_table, tornado_table
 
 
 def _percent(text: str) -> float:
@@ -33,11 +32,7 @@ def _currency(text: str) -> str:
     return code
 
 
-def _nice_step(target: float) -> float:
-    """Round a step to 1, 2, 2.5 or 5 x 10^k, so grid columns read well in any currency."""
-    exponent = math.floor(math.log10(target))
-    mantissa = min((1, 2, 2.5, 5, 10), key=lambda m: abs(m * 10**exponent - target))
-    return mantissa * 10**exponent
+_nice_step = nice_step  # kept for the existing tests
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -129,11 +124,7 @@ def main(argv: list[str] | None = None) -> int:
     spider = spider_table(project)
 
     # Grid centred on the base case so that the base case is one of the cells.
-    step = _nice_step(project.capex_per_kw * 0.2) if project.capex_per_kw > 0 else 100
-    capex_values = [project.capex_per_kw + step * k for k in range(-2, 7)]
-    capex_values = [v for v in capex_values if v > 0]
-    cf_values = [round(project.capacity_factor + 0.04 * k, 4) for k in range(-3, 5)]
-    cf_values = [v for v in cf_values if 0 < v <= 1]
+    capex_values, cf_values = grid_axes(project)
     grid = grid_table(project, capex_values, cf_values)
 
     tornado.round(4).to_csv(out / "tornado.csv", index=False)

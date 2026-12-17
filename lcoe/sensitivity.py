@@ -7,6 +7,8 @@ CAPEX x capacity factor grid covers the most important interaction.
 
 from __future__ import annotations
 
+import math
+
 import pandas as pd
 
 from .defaults import LABELS
@@ -88,3 +90,20 @@ def grid_table(
     df.index.name = "capacity_factor"
     df.columns.name = "capex_per_kw"
     return df
+
+
+def nice_step(target: float) -> float:
+    """Round a step to 1, 2, 2.5 or 5 x 10^k, so grid columns read well in any currency."""
+    exponent = math.floor(math.log10(target))
+    mantissa = min((1, 2, 2.5, 5, 10), key=lambda m: abs(m * 10**exponent - target))
+    return mantissa * 10**exponent
+
+
+def grid_axes(project: WindProject) -> tuple[list[float], list[float]]:
+    """CAPEX and capacity factor values of the grid, with the base case on a cell."""
+    step = nice_step(project.capex_per_kw * 0.2) if project.capex_per_kw > 0 else 100
+    capex_values = [project.capex_per_kw + step * k for k in range(-2, 7)]
+    capex_values = [v for v in capex_values if v > 0]
+    cf_values = [round(project.capacity_factor + 0.04 * k, 4) for k in range(-3, 5)]
+    cf_values = [v for v in cf_values if 0 < v <= 1]
+    return capex_values, cf_values

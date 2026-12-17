@@ -1,8 +1,9 @@
 # Wind LCOE calculator with sensitivity analysis
 
-A small Python command-line tool that computes the discounted levelised cost of
-energy (LCOE) of a wind project and shows how it responds to CAPEX, OPEX,
-capacity factor, discount rate and lifetime.
+A small Python tool that computes the discounted levelised cost of energy (LCOE)
+of a wind project and shows how it responds to CAPEX, OPEX, capacity factor,
+discount rate and lifetime. It runs from the command line or as an interactive
+web app.
 
 It is a learning project: the model is deliberately simple, every input is either
 sourced or marked as an assumption, and the limits are listed below.
@@ -30,7 +31,7 @@ python -m venv .venv
 pip install -r requirements.txt
 
 python -m lcoe                 # base case, writes charts and CSV files to outputs/
-python -m pytest -q            # 28 tests
+python -m pytest -q            # 34 tests
 ```
 
 Change any input from the command line:
@@ -43,6 +44,18 @@ python -m lcoe --help
 ```
 
 Rates accept `0.07`, `7` or `7%`.
+
+### Web app
+
+```bash
+streamlit run streamlit_app.py   # opens http://localhost:8501
+```
+
+The app uses the same model and sensitivity code as the command line. Inputs sit
+in a side panel; the LCOE, its CAPEX/OPEX split and the three sensitivity charts
+update as you change them. Charts are interactive (hover for values), and each
+one has its data table and a CSV download. A Method tab gives the formula, the
+sources and the limits.
 
 ### Other currencies
 
@@ -157,11 +170,16 @@ lcoe/
   model.py        LCOE, energy, CRF; input validation
   defaults.py     base case with sources and assumptions
   sensitivity.py  tornado, spider and grid tables (pandas)
-  plots.py        charts (matplotlib)
+  palette.py      chart colours shared by the PNG and web charts
+  plots.py        static charts (matplotlib)
+  web_charts.py   interactive charts for the web app (Altair)
   cli.py          command-line interface, currency option
+streamlit_app.py  web app
+.streamlit/       web app theme
 tests/
   test_model.py   hand calculation, CRF check, directions, invalid inputs
   test_cli.py     default run, currency rules, report
+  test_app.py     headless runs of the web app, edge cases
 outputs/          charts (PNG) and data (CSV) from the base case
 ```
 

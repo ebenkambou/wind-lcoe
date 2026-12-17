@@ -24,16 +24,9 @@ from matplotlib.patches import Patch, Rectangle  # noqa: E402
 
 from .defaults import BASE_CURRENCY, format_value  # noqa: E402
 from .model import WindProject, lcoe  # noqa: E402
-
-INK = "#191919"
-INK_2 = "#666666"
-GRID = "#e7e7e7"
-AXIS = "#c2c2c2"
-SURFACE = "#ffffff"
-LOWER = "#257de0"  # diverging pole: input change lowers the LCOE
-HIGHER = "#ec4647"  # diverging pole: input change raises the LCOE
-SERIES = ["#257de0", "#f47230", "#00b894", "#f2a600"]  # categorical slots 1-4, fixed order
-BLUE_RAMP = ["#cce3fd", "#9dc8f7", "#6aabf1", "#338ced", "#2370cd", "#1757ac", "#0e3d7e"]
+from .palette import (  # noqa: E402
+    AXIS, BLUE_RAMP, GRID, HIGHER, INK, INK_2, LOWER, SERIES, SURFACE, luminance,
+)
 
 IRENA_NOTE = (
     "CAPEX and capacity factor: IRENA (2025), Renewable Power Generation Costs in 2024, "
@@ -95,11 +88,7 @@ def _frame(fig, title: str, subtitle: str, note: str, top: float = 0.86, bottom:
 
 def _luminance(rgba) -> float:
     """WCAG relative luminance, to pick white or dark text on a coloured cell."""
-    def lin(c: float) -> float:
-        return c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4
-
-    r, g, b = (lin(c) for c in rgba[:3])
-    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+    return luminance(rgba)
 
 
 def _clean_axes(ax, grid_axis: str) -> None:
