@@ -50,3 +50,28 @@ def test_invalid_currency_falls_back_to_usd():
 def test_extreme_inputs_do_not_crash(state):
     at = run(**state)
     assert not at.exception
+
+
+def test_french_interface():
+    at = run(lang="fr")
+    assert not at.exception
+    page = html(at)
+    assert "Coût actualisé de l’énergie" in page
+    assert "43,4<span" in page  # decimal comma
+    assert "Revenir au cas de base" in [b.label for b in at.button]
+
+
+def test_language_from_query_parameter():
+    at = AppTest.from_file(APP, default_timeout=30)
+    at.query_params["lang"] = "fr"
+    at.run()
+    assert not at.exception
+    assert "Coût actualisé" in html(at)
+
+
+def test_switching_language_keeps_slider_values():
+    at = run(cf=40.0, rate=5.0, lifetime=30)
+    at.session_state["lang"] = "fr"
+    at.run()
+    assert not at.exception
+    assert [s.value for s in at.select_slider] == [40.0, 5.0, 30]

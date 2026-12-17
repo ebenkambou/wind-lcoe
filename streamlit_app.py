@@ -1,4 +1,7 @@
-"""Web app for the wind LCOE calculator: streamlit run streamlit_app.py"""
+"""Web app for the wind LCOE calculator: streamlit run streamlit_app.py
+
+English or French: switch in the side panel, or open the page with ?lang=fr.
+"""
 
 from __future__ import annotations
 
@@ -13,17 +16,21 @@ from lcoe.defaults import (
     BASE_CURRENCY,
     IRENA_2024_CAPEX_P5_P95_USD_PER_KW,
     IRENA_2024_ONSHORE_LCOE_USD_PER_MWH,
-    LABELS,
-    format_value,
 )
+from lcoe.i18n import LANGUAGES, NNBSP, TEXT, in_sentence, label, num, pct, value_text
 from lcoe.model import WindProject, annual_energy_mwh, annual_opex, lcoe, lcoe_components, total_capex
 from lcoe.sensitivity import grid_axes, grid_table, spider_table, tornado_table
 
 REPO_URL = "https://github.com/ebenkambou/wind-lcoe"
 IRENA_URL = "https://www.irena.org/Publications/2025/Jun/Renewable-Power-Generation-Costs-in-2024"
 
-st.set_page_config(page_title="Wind LCOE calculator", page_icon="🌬️", layout="wide",
-                   initial_sidebar_state="auto")
+if "lang" not in st.session_state:
+    requested = st.query_params.get("lang", "en")
+    st.session_state["lang"] = requested if requested in LANGUAGES else "en"
+lang = st.session_state["lang"]
+T = TEXT[lang]
+
+st.set_page_config(page_title=T["page_title"], page_icon="🌬️", layout="wide", initial_sidebar_state="auto")
 
 CSS = """
 <style>
@@ -90,56 +97,85 @@ DEFAULTS = {
     "capacity": float(BASE_CASE.capacity_mw),
     "capex": float(BASE_CASE.capex_per_kw),
     "opex": float(BASE_CASE.opex_per_kw_year),
-    "cf": BASE_CASE.capacity_factor * 100,
+    "cf": round(BASE_CASE.capacity_factor * 100, 1),
     "lifetime": int(BASE_CASE.lifetime_years),
-    "rate": BASE_CASE.discount_rate * 100,
+    "rate": round(BASE_CASE.discount_rate * 100, 1),
 }
-for key, value in DEFAULTS.items():
-    st.session_state.setdefault(key, value)
+for key, default in DEFAULTS.items():
+    st.session_state.setdefault(key, default)
+
+CF_OPTIONS = [round(10 + 0.5 * i, 1) for i in range(101)]  # 10 to 60 %
+RATE_OPTIONS = [round(0.1 * i, 1) for i in range(151)]  # 0 to 15 %
+LIFETIME_OPTIONS = list(range(10, 41))
 
 
 def reset() -> None:
-    for key, value in DEFAULTS.items():
-        st.session_state[key] = value
+    for key, default in DEFAULTS.items():
+        st.session_state[key] = default
+
+
+def set_language() -> None:
+    st.query_params["lang"] = st.session_state["lang"]
+
+
+def synced_slider(key: str, label_text: str, options: list, **kwargs):
+    """Select slider whose display depends on the language.
+
+    Its widget key carries the language, so the slider is rebuilt with the right
+    labels after a switch; the value itself lives in st.session_state[key].
+    """
+    widget_key = f"{key}_{lang}"
+    if st.session_state.get(widget_key) != st.session_state[key]:
+        st.session_state[widget_key] = st.session_state[key]
+
+    def sync() -> None:
+        st.session_state[key] = st.session_state[widget_key]
+
+    st.select_slider(label_text, options, key=widget_key, on_change=sync, **kwargs)
+    return st.session_state[key]
+
+
+def html(text: str) -> None:
+    st.markdown(text, unsafe_allow_html=True)
 
 
 # ---------------------------------------------------------------- inputs
 with st.sidebar:
-    st.markdown('<div class="side-title">Project inputs</div>'
-                '<div class="side-sub">Base case: IRENA 2024 global averages and stated assumptions.</div>',
-                unsafe_allow_html=True)
+    st.segmented_control(T["language"], list(LANGUAGES), format_func=LANGUAGES.get, key="lang",
+                         on_change=set_language, label_visibility="collapsed", required=True)
+    html(f'<div class="side-title">{T["side_title"]}</div><div class="side-sub">{T["side_sub"]}</div>')
 
-    raw_currency = st.text_input("Currency", key="currency", max_chars=3,
-                                 help="Three-letter code. Nothing is converted: costs are read in this currency.")
+    raw_currency = st.text_input(T["currency"], key="currency", max_chars=3, help=T["currency_help"])
     currency = raw_currency.strip().upper()
     if not re.fullmatch(r"[A-Z]{3}", currency):
-        st.error("Use a three-letter code, e.g. USD, EUR, MAD.")
+        st.error(T["currency_bad"])
         currency = BASE_CURRENCY
     elif currency != BASE_CURRENCY:
-        st.warning(f"The base-case costs are in USD and are not converted. Enter CAPEX and OPEX in {currency}.")
+        st.warning(T["currency_warn"].format(cur=currency))
 
-    st.markdown('<div class="side-h">Costs</div>', unsafe_allow_html=True)
-    capex = st.number_input(f"CAPEX ({currency}/kW)", key="capex", min_value=0.0, step=10.0, format="%.0f",
-                            help="Total installed cost per kW, paid at the start (year 0).")
-    opex = st.number_input(f"OPEX ({currency}/kW/yr)", key="opex", min_value=0.0, step=1.0, format="%.0f",
-                           help="Fixed operation and maintenance cost per kW and per year.")
+    html(f'<div class="side-h">{T["costs"]}</div>')
+    capex = st.number_input(T["capex"].format(cur=currency), key="capex", min_value=0.0, step=10.0,
+                            format="%.0f", help=T["capex_help"])
+    opex = st.number_input(T["opex"].format(cur=currency), key="opex", min_value=0.0, step=1.0,
+                           format="%.0f", help=T["opex_help"])
 
-    st.markdown('<div class="side-h">Resource and finance</div>', unsafe_allow_html=True)
-    cf = st.slider("Capacity factor (%)", 10.0, 60.0, key="cf", step=0.5, format="%.1f%%",
-                   help="Average output as a share of full-power output over a year.")
-    rate = st.slider("Real discount rate (%)", 0.0, 15.0, key="rate", step=0.1, format="%.1f%%",
-                     help="Cost of capital in real terms (WACC).")
-    lifetime = st.slider("Lifetime (years)", 10, 40, key="lifetime", step=1)
-    capacity = st.number_input("Capacity (MW)", key="capacity", min_value=0.1, step=5.0, format="%.1f",
-                               help="Sets energy and total costs. It does not change the LCOE.")
+    html(f'<div class="side-h">{T["resource"]}</div>')
+    cf = synced_slider("cf", T["cf"], CF_OPTIONS, help=T["cf_help"],
+                       format_func=lambda v: pct(v / 100, 1, lang))
+    rate = synced_slider("rate", T["rate"], RATE_OPTIONS, help=T["rate_help"],
+                         format_func=lambda v: pct(v / 100, 1, lang))
+    lifetime = synced_slider("lifetime", T["lifetime"], LIFETIME_OPTIONS,
+                             format_func=lambda v: T["years"].format(n=v))
+    capacity = st.number_input(T["capacity"], key="capacity", min_value=0.1, step=5.0, format="%.1f",
+                               help=T["capacity_help"])
 
-    st.button("Reset to base case", on_click=reset, width="stretch")
+    st.button(T["reset"], on_click=reset, width="stretch")
 
 try:
     project = WindProject(capacity_mw=capacity, capex_per_kw=capex, opex_per_kw_year=opex,
                           capacity_factor=cf / 100, lifetime_years=int(lifetime), discount_rate=rate / 100)
 except ValueError as error:
-    st.error(f"Invalid input: {error}")
+    st.error(T["invalid"].format(err=error))
     st.stop()
 
 is_usd = currency == BASE_CURRENCY
@@ -151,202 +187,166 @@ capex_share = parts["capex"] / value if value else 0
 
 
 def money(amount: float) -> str:
-    """Large amounts in millions or billions, with the currency code."""
-    for size, suffix in ((1e9, "bn"), (1e6, "M"), (1e3, "k")):
+    """Large amounts in thousands, millions or billions."""
+    for size, key in ((1e9, "billion"), (1e6, "million"), (1e3, "thousand")):
         if abs(amount) >= size:
-            return f"{amount / size:,.1f} {suffix}"
-    return f"{amount:,.0f}"
+            return f"{num(amount / size, 1, lang)} {T[key]}"
+    return num(amount, 0, lang)
 
 
 # ---------------------------------------------------------------- header and key figures
-st.markdown(
-    '<div class="eyebrow">Onshore wind · Project economics</div>'
-    '<div class="title">Levelised cost of energy</div>'
-    '<div class="lede">The constant price per MWh at which a wind project recovers all its costs and pays its '
-    "cost of capital over its life. Change the inputs in the side panel: every figure and chart updates.</div>",
-    unsafe_allow_html=True,
-)
+html(f'<div class="eyebrow">{T["eyebrow"]}</div><div class="title">{T["title"]}</div>'
+     f'<div class="lede">{T["lede"]}</div>')
 
 if is_usd and abs(value - base_value) > 0.05:
-    delta = f"{value - base_value:+.1f} vs base case ({base_value:.1f})"
+    delta = T["delta"].format(d=num(value - base_value, 1, lang, sign=True), b=num(base_value, 1, lang))
 else:
-    delta = f"{value / 10:,.2f} {'US cents' if is_usd else currency + ' cents'} per kWh"
+    delta = T["per_kwh"].format(v=num(value / 1000, 4, lang), cur=currency)
 
-st.markdown(
-    f"""
+hours = num(8760, 0, lang)
+html(f"""
 <div class="kpis">
   <div class="kpi main">
     <span class="label">LCOE</span>
-    <span class="value">{value:,.1f}<span class="unit">{currency}/MWh</span></span>
+    <span class="value">{num(value, 1, lang)}<span class="unit">{currency}/MWh</span></span>
     <span class="sub">{delta}</span>
   </div>
   <div class="kpi">
-    <span class="label">Cost split</span>
+    <span class="label">{T["split"]}</span>
     <div class="split"><div class="capex" style="width:{capex_share:.1%}"></div>
       <div class="opex" style="width:{1 - capex_share:.1%}"></div></div>
-    <span class="sub"><span class="legend-dot" style="background:#257de0"></span>CAPEX {parts['capex']:,.1f}
-      ({capex_share:.0%})<br><span class="legend-dot" style="background:#9dc8f7"></span>OPEX {parts['opex']:,.1f}
-      ({1 - capex_share:.0%})</span>
+    <span class="sub"><span class="legend-dot" style="background:#257de0"></span>CAPEX {num(parts['capex'], 1, lang)}
+      ({pct(capex_share, 0, lang)})<br><span class="legend-dot" style="background:#9dc8f7"></span>OPEX
+      {num(parts['opex'], 1, lang)} ({pct(1 - capex_share, 0, lang)})</span>
   </div>
   <div class="kpi">
-    <span class="label">Annual energy</span>
-    <span class="value">{energy:,.0f}<span class="unit">MWh</span></span>
-    <span class="sub">{capacity:,.1f} MW × {cf:.1f}% × 8,760 h</span>
+    <span class="label">{T["energy"]}</span>
+    <span class="value">{num(energy, 0, lang)}<span class="unit">MWh</span></span>
+    <span class="sub">{num(capacity, 1, lang)} MW × {pct(cf / 100, 1, lang)} × {hours}{NNBSP}h</span>
   </div>
   <div class="kpi">
-    <span class="label">Total CAPEX</span>
+    <span class="label">{T["total_capex"]}</span>
     <span class="value">{money(total_capex(project))}<span class="unit">{currency}</span></span>
-    <span class="sub">OPEX {money(annual_opex(project))} {currency} per year</span>
+    <span class="sub">{T["opex_year"].format(v=money(annual_opex(project)), cur=currency)}</span>
   </div>
 </div>
-""",
-    unsafe_allow_html=True,
-)
+""")
 
 if is_usd:
-    st.markdown(
-        f'<div class="ref">Reference: <b>{IRENA_2024_ONSHORE_LCOE_USD_PER_MWH} USD/MWh</b>, the global weighted '
-        "average for onshore wind commissioned in 2024 "
-        f'(<a href="{IRENA_URL}" target="_blank">IRENA, 2025</a>). It is not an input of this model; '
-        "the Method tab explains the gap.</div>",
-        unsafe_allow_html=True,
-    )
+    html(f'<div class="ref">{T["ref"].format(irena=IRENA_2024_ONSHORE_LCOE_USD_PER_MWH, url=IRENA_URL)}</div>')
 else:
-    st.markdown(f'<div class="ref">Costs in {currency} as entered. No comparison with IRENA figures, which are '
-                "in USD.</div>", unsafe_allow_html=True)
-
+    html(f'<div class="ref">{T["ref_other"].format(cur=currency)}</div>')
 
 if value <= 0:
-    st.info("With CAPEX and OPEX both at zero the LCOE is zero, so there is nothing to compare. "
-            "Enter a cost above zero to see the sensitivity charts.")
+    st.info(T["zero"])
     st.stop()
 
 
 def data_expander(df: pd.DataFrame, name: str) -> None:
-    with st.expander("Data"):
+    with st.expander(T["data"]):
         st.dataframe(df, width="stretch", hide_index=True)
-        st.download_button("Download CSV", df.to_csv(index=False).encode(), f"{name}.csv", "text/csv")
+        st.download_button(T["download"], df.to_csv(index=False).encode("utf-8-sig"), f"{name}.csv", "text/csv")
 
 
-tab_tornado, tab_spider, tab_grid, tab_method = st.tabs(
-    ["Sensitivity", "Input sweep", "CAPEX × capacity factor", "Method and sources"])
+tab_tornado, tab_spider, tab_grid, tab_method = st.tabs(T["tabs"])
 
 # ---------------------------------------------------------------- tornado
 with tab_tornado:
-    swing_pct = st.segmented_control("Change applied to each input", [10, 20, 30], default=20,
-                                     format_func=lambda v: f"±{v}%", key="swing") or 20
+    swing_pct = st.segmented_control(T["swing"], [10, 20, 30], default=20, key="swing",
+                                     format_func=lambda v: f"±{pct(v / 100, 0, lang)}") or 20
     swing = swing_pct / 100
     table = tornado_table(project, swing)
     top = table.iloc[0]
-    st.markdown(
-        f'<div class="takeaway">With ±{swing_pct}% on each input, one at a time, <b>{top["input"].lower()}</b> '
-        f'moves the LCOE the most: from {min(top["lcoe_at_low"], top["lcoe_at_high"]):,.1f} to '
-        f'{max(top["lcoe_at_low"], top["lcoe_at_high"]):,.1f} {currency}/MWh.</div>',
-        unsafe_allow_html=True,
-    )
-    st.altair_chart(web_charts.tornado(table, project, swing, currency), width="stretch")
-    st.markdown('<div class="note">Each bar moves one input while the others stay at the values in the side panel. '
-                "Interactions between inputs are not shown here; see the CAPEX × capacity factor tab.</div>",
-                unsafe_allow_html=True)
-    shown = table[["input", "low_value", "high_value", "lcoe_at_low", "lcoe_at_high", "range"]].round(3)
+    s = pct(swing, 0, lang)
+    html('<div class="takeaway">' + T["tornado_take"].format(
+        s=s, name=in_sentence(top["field"], lang), cur=currency,
+        lo=num(min(top["lcoe_at_low"], top["lcoe_at_high"]), 1, lang),
+        hi=num(max(top["lcoe_at_low"], top["lcoe_at_high"]), 1, lang)) + "</div>")
+    st.altair_chart(web_charts.tornado(table, project, swing, currency, lang), width="stretch")
+    html(f'<div class="note">{T["tornado_note"]}</div>')
+    shown = pd.DataFrame({
+        T["tt_input"]: [label(f, lang) for f in table["field"]],
+        T["t_low_value"].format(s=s): [value_text(f, v, currency, lang) for f, v in zip(table["field"], table["low_value"])],
+        T["t_high_value"].format(s=s): [value_text(f, v, currency, lang) for f, v in zip(table["field"], table["high_value"])],
+        T["t_lcoe_low"].format(s=s): table["lcoe_at_low"].round(2),
+        T["t_lcoe_high"].format(s=s): table["lcoe_at_high"].round(2),
+        T["t_range"]: table["range"].round(2),
+    })
     data_expander(shown, "tornado")
 
 # ---------------------------------------------------------------- spider
 with tab_spider:
     spider = spider_table(project)
     cf_rows = spider[spider["field"] == "capacity_factor"].set_index("input_change")["lcoe_change"]
-    up, down = cf_rows.get(-0.2, float("nan")), cf_rows.get(0.2, float("nan"))
-    st.markdown(
-        f'<div class="takeaway">The capacity factor acts asymmetrically because energy is in the denominator: '
-        f"<b>20% less wind output raises the LCOE by {up:.0%}</b>, while 20% more lowers it by only "
-        f"{-down:.0%}.</div>",
-        unsafe_allow_html=True,
-    )
-    st.altair_chart(web_charts.spider(spider, project, currency), width="stretch")
-    st.markdown('<div class="note">Lifetime is left out: its effect flattens beyond about 25 years. '
-                "Hover the chart to read every line at one change.</div>", unsafe_allow_html=True)
-    data_expander(spider.drop(columns=["field"]).round(4), "spider")
+    html('<div class="takeaway">' + T["spider_take"].format(
+        up=pct(cf_rows.get(-0.2, float("nan")), 0, lang), down=pct(-cf_rows.get(0.2, float("nan")), 0, lang))
+        + "</div>")
+    st.altair_chart(web_charts.spider(spider, project, currency, lang), width="stretch")
+    html(f'<div class="note">{T["spider_note"]}</div>')
+    shown = pd.DataFrame({
+        T["tt_input"]: [label(f, lang) for f in spider["field"]],
+        T["t_change"]: spider["input_change"].round(2),
+        T["t_input_value"]: [value_text(f, v, currency, lang) for f, v in zip(spider["field"], spider["input_value"])],
+        f"LCOE ({currency}/MWh)": spider["lcoe"].round(2),
+        T["t_lcoe_change"]: spider["lcoe_change"].round(4),
+    })
+    data_expander(shown, "spider")
 
 # ---------------------------------------------------------------- heatmap
 with tab_grid:
     capex_values, cf_values = grid_axes(project)
     grid = grid_table(project, capex_values, cf_values)
-    st.markdown(
-        '<div class="takeaway">The two inputs that matter most, moved together. '
-        "A costlier project on a windier site can beat a cheaper one on an average site.</div>",
-        unsafe_allow_html=True,
-    )
-    st.altair_chart(web_charts.heatmap(grid, project, currency), width="stretch")
-    note = f"LCOE in {currency}/MWh. The outlined cell is the current case."
+    html(f'<div class="takeaway">{T["grid_take"]}</div>')
+    st.altair_chart(web_charts.heatmap(grid, project, currency, lang), width="stretch")
+    note = T["grid_note"].format(cur=currency)
     if is_usd:
         p5, p95 = IRENA_2024_CAPEX_P5_P95_USD_PER_KW
-        note += (f" For scale, IRENA reports 5th to 95th percentile installed costs of {p5:,} to {p95:,} USD/kW "
-                 "for onshore wind in 2024.")
-    st.markdown(f'<div class="note">{note}</div>', unsafe_allow_html=True)
+        note += T["grid_irena"].format(p5=num(p5, 0, lang), p95=num(p95, 0, lang))
+    html(f'<div class="note">{note}</div>')
     flat = grid.reset_index().melt(id_vars="capacity_factor", var_name="capex_per_kw", value_name="lcoe").round(3)
+    flat.columns = [label("capacity_factor", lang), f"CAPEX ({currency}/kW)", f"LCOE ({currency}/MWh)"]
     data_expander(flat, "grid_capex_cf")
+
 
 # ---------------------------------------------------------------- method
 def h(text: str) -> None:
-    st.markdown(f'<div class="h">{text}</div>', unsafe_allow_html=True)
+    html(f'<div class="h">{text}</div>')
 
 
 def bullets(items: list[str]) -> None:
-    st.markdown('<ul class="list">' + "".join(f"<li>{i}</li>" for i in items) + "</ul>", unsafe_allow_html=True)
+    html('<ul class="list">' + "".join(f"<li>{i}</li>" for i in items) + "</ul>")
 
 
 with tab_method:
     left, right = st.columns([1.05, 1], gap="large")
     with left:
-        h("Formula")
+        h(T["formula"])
         st.latex(r"\mathrm{LCOE}=\frac{\mathrm{CAPEX}+\displaystyle\sum_{t=1}^{N}\frac{\mathrm{OPEX}}{(1+r)^t}}"
                  r"{\displaystyle\sum_{t=1}^{N}\frac{E}{(1+r)^t}}")
         st.latex(r"E = P \times CF \times 8760\ \mathrm{h}")
-        st.markdown(
-            '<div class="body">Costs and energy are both discounted, so the LCOE is the constant price per MWh '
-            "that makes the project's net present value zero at the discount rate <i>r</i>.</div>",
-            unsafe_allow_html=True)
-        bullets([
-            "CAPEX is paid at year 0; OPEX and energy come at the end of each year 1 to <i>N</i>.",
-            "All values are in real terms (no inflation), with no degradation, taxes or subsidies.",
-            "The test suite checks the result against the annuity form: "
-            "LCOE = (CAPEX × CRF + OPEX) / E.",
-        ])
-        h(f"Why the base case gives {base_value:.1f} and not IRENA's {IRENA_2024_ONSHORE_LCOE_USD_PER_MWH}")
-        st.markdown(
-            '<div class="body">IRENA&rsquo;s value is a global average weighted by installed capacity, and China made '
-            "up most of the 2024 additions, at lower costs. The OPEX and discount rate used here are assumptions, "
-            "not IRENA's. The gap is a difference of inputs, not of method.</div>", unsafe_allow_html=True)
-        h("Limits")
-        bullets([
-            "Not a selling price or a profitability study.",
-            "No curtailment, no grid costs beyond CAPEX, no value of the energy at different hours.",
-            "One-at-a-time sensitivity only: no probabilistic risk analysis.",
-        ])
+        html(f'<div class="body">{T["formula_text"]}</div>')
+        bullets(T["formula_points"])
+        h(T["why"].format(b=num(base_value, 1, lang), irena=IRENA_2024_ONSHORE_LCOE_USD_PER_MWH))
+        html(f'<div class="body">{T["why_text"]}</div>')
+        h(T["limits"])
+        bullets(T["limits_points"])
     with right:
-        h("Base-case inputs")
+        h(T["inputs"])
         sources = {
-            "capex_per_kw": "IRENA 2024, global weighted average",
-            "opex_per_kw_year": "Assumption, within IRENA's 20–93 range",
-            "capacity_factor": "IRENA 2024, global weighted average",
-            "lifetime_years": "Assumption",
-            "discount_rate": "Assumption, real WACC",
+            "capex_per_kw": T["src_irena"],
+            "opex_per_kw_year": T["src_opex"],
+            "capacity_factor": T["src_irena"],
+            "lifetime_years": T["src_assumption"],
+            "discount_rate": T["src_rate"],
         }
-        rows = [(LABELS[f], format_value(f, getattr(BASE_CASE, f)), src) for f, src in sources.items()]
-        rows.append(("Capacity", f"{BASE_CASE.capacity_mw:g} MW", "Assumption, does not change the LCOE"))
+        rows = [(label(f, lang), value_text(f, getattr(BASE_CASE, f), BASE_CURRENCY, lang), src)
+                for f, src in sources.items()]
+        rows.append((T["capacity_label"], f"{num(BASE_CASE.capacity_mw, 0, lang)} MW", T["src_capacity"]))
         body = "".join(f"<tr><td>{a}</td><td class='num'>{b}</td><td class='src'>{c}</td></tr>" for a, b, c in rows)
-        st.markdown(f'<table class="inputs"><thead><tr><th>Input</th><th class="num">Value</th><th>Source</th>'
-                    f"</tr></thead><tbody>{body}</tbody></table>", unsafe_allow_html=True)
-        h("References")
-        st.markdown(
-            f'<div class="body">IRENA (2025), <a href="{IRENA_URL}" target="_blank">Renewable Power Generation '
-            "Costs in 2024</a>, International Renewable Energy Agency, Abu Dhabi.<br><br>"
-            f'Source code, tests and the command-line version: <a href="{REPO_URL}" target="_blank">'
-            "github.com/ebenkambou/wind-lcoe</a>.</div>", unsafe_allow_html=True)
+        html(f'<table class="inputs"><thead><tr><th>{T["col_input"]}</th><th class="num">{T["col_value"]}</th>'
+             f'<th>{T["col_source"]}</th></tr></thead><tbody>{body}</tbody></table>')
+        h(T["references"])
+        html(f'<div class="body">{T["ref_irena"].format(url=IRENA_URL)}<br><br>{T["ref_code"].format(url=REPO_URL)}'
+             "</div>")
 
-st.markdown(
-    f'<div class="foot">Learning project. Every input is sourced or marked as an assumption. '
-    f'<a href="{REPO_URL}" target="_blank">Source on GitHub</a> · MIT licence · '
-    f'Data: <a href="{IRENA_URL}" target="_blank">IRENA (2025)</a></div>',
-    unsafe_allow_html=True,
-)
+html(f'<div class="foot">{T["foot"].format(repo=REPO_URL, irena=IRENA_URL)}</div>')

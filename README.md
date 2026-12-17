@@ -31,7 +31,7 @@ python -m venv .venv
 pip install -r requirements.txt
 
 python -m lcoe                 # base case, writes charts and CSV files to outputs/
-python -m pytest -q            # 34 tests
+python -m pytest -q            # 40 tests
 ```
 
 Change any input from the command line:
@@ -56,6 +56,10 @@ in a side panel; the LCOE, its CAPEX/OPEX split and the three sensitivity charts
 update as you change them. Charts are interactive (hover for values), and each
 one has its data table and a CSV download. A Method tab gives the formula, the
 sources and the limits.
+
+The app is in English and French: switch in the side panel, or open it with
+`?lang=fr` at the end of the address. French uses the decimal comma and French
+number spacing (43,4 USD/MWh; 1 041 USD/kW).
 
 ### Other currencies
 
@@ -171,6 +175,7 @@ lcoe/
   defaults.py     base case with sources and assumptions
   sensitivity.py  tornado, spider and grid tables (pandas)
   palette.py      chart colours shared by the PNG and web charts
+  i18n.py         English and French text and number formats for the web app
   plots.py        static charts (matplotlib)
   web_charts.py   interactive charts for the web app (Altair)
   cli.py          command-line interface, currency option
@@ -179,7 +184,8 @@ streamlit_app.py  web app
 tests/
   test_model.py   hand calculation, CRF check, directions, invalid inputs
   test_cli.py     default run, currency rules, report
-  test_app.py     headless runs of the web app, edge cases
+  test_app.py     headless runs of the web app, edge cases, language switch
+  test_i18n.py    translations complete, number formats
 outputs/          charts (PNG) and data (CSV) from the base case
 ```
 
