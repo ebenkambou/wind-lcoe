@@ -30,7 +30,7 @@ python -m venv .venv
 pip install -r requirements.txt
 
 python -m lcoe                 # base case, writes charts and CSV files to outputs/
-python -m pytest -q            # 27 tests
+python -m pytest -q            # 28 tests
 ```
 
 Change any input from the command line:
