@@ -34,7 +34,9 @@ class WindProject:
             "opex_per_kw_year must be >= 0": self.opex_per_kw_year >= 0,
             "capacity_factor must be in (0, 1]": 0 < self.capacity_factor <= 1,
             "lifetime_years must be an integer >= 1": (
-                isinstance(self.lifetime_years, int) and self.lifetime_years >= 1
+                isinstance(self.lifetime_years, int)
+                and not isinstance(self.lifetime_years, bool)
+                and self.lifetime_years >= 1
             ),
             "discount_rate must be > -1": self.discount_rate > -1,
         }

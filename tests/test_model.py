@@ -65,6 +65,7 @@ def test_directions():
         {"capacity_factor": 1.2},
         {"lifetime_years": 0},
         {"lifetime_years": 2.5},
+        {"lifetime_years": True},
         {"capex_per_kw": -1},
         {"discount_rate": -1},
     ],
