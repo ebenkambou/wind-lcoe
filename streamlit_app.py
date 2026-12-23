@@ -6,6 +6,8 @@ English or French: switch in the side panel, or open the page with ?lang=fr.
 from __future__ import annotations
 
 import re
+from base64 import b64encode
+from pathlib import Path
 
 import pandas as pd
 import streamlit as st
@@ -24,6 +26,8 @@ from lcoe.sensitivity import grid_axes, grid_table, spider_table, tornado_table
 
 REPO_URL = "https://github.com/ebenkambou/wind-lcoe"
 IRENA_URL = "https://www.irena.org/Publications/2025/Jun/Renewable-Power-Generation-Costs-in-2024"
+ASSETS = Path(__file__).parent / "assets"
+LOGO = "data:image/svg+xml;base64," + b64encode((ASSETS / "logo.svg").read_bytes()).decode()
 
 if "lang" not in st.session_state:
     requested = st.query_params.get("lang", "en")
@@ -31,7 +35,8 @@ if "lang" not in st.session_state:
 lang = st.session_state["lang"]
 T = TEXT[lang]
 
-st.set_page_config(page_title=T["page_title"], page_icon="🌬️", layout="wide", initial_sidebar_state="auto")
+st.set_page_config(page_title=T["page_title"], page_icon=str(ASSETS / "icon.png"), layout="wide",
+                   initial_sidebar_state="auto")
 
 CSS = """
 <style>
@@ -47,6 +52,10 @@ CSS = """
 html, body, [class*="css"] {font-feature-settings: "tnum" 1;}
 h1, h2, h3 {letter-spacing: -0.015em;}
 
+.brand {display: flex; align-items: center; gap: 16px; margin: 0 0 .7rem 0;}
+.brand img {width: 60px; height: 60px; flex: none;}
+.brand .title {margin: 0;}
+@media (max-width: 560px) {.brand {gap: 12px;} .brand img {width: 48px; height: 48px;} .brand .title {font-size: 1.6rem;}}
 .eyebrow {font-size: .78rem; letter-spacing: .09em; text-transform: uppercase; color: #666; font-weight: 600;
           margin: 0 0 .35rem 0;}
 .title {font-size: 2.15rem; font-weight: 650; color: #191919; letter-spacing: -0.025em; line-height: 1.15;
@@ -233,7 +242,8 @@ def money(amount: float) -> str:
 
 
 # ---------------------------------------------------------------- header and key figures
-html(f'<div class="eyebrow">{T["eyebrow"]}</div><div class="title">{T["title"]}</div>'
+html(f'<div class="brand"><img src="{LOGO}" alt=""><div><div class="eyebrow">{T["eyebrow"]}</div>'
+     f'<div class="title">{T["title"]}</div></div></div>'
      f'<div class="lede">{T["lede"]}</div>')
 
 if fx is not None and abs(value - base_value * fx) > 0.05:
