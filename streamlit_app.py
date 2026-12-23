@@ -63,8 +63,10 @@ h1, h2, h3 {letter-spacing: -0.015em;}
 .lede {font-size: 1.02rem; color: #555; max-width: 720px; line-height: 1.55; margin: 0 0 1.8rem 0;}
 
 .kpis {display: grid; grid-template-columns: 1.35fr 1fr 1fr 1fr; gap: 14px; margin-bottom: .9rem;}
-@media (max-width: 1000px) {.kpis {grid-template-columns: 1fr 1fr;}}
-@media (max-width: 560px) {.kpis {grid-template-columns: 1fr;}}
+/* Columns follow the room left by the side panel, not the window width. */
+[data-testid="stMarkdownContainer"]:has(> .kpis) {container-type: inline-size;}
+@container (max-width: 800px) {.kpis {grid-template-columns: 1fr 1fr;}}
+@container (max-width: 480px) {.kpis {grid-template-columns: 1fr;}}
 .kpi {border: 1px solid #e7e7e7; border-radius: 12px; padding: 18px 20px 16px; background: #fff;
       display: flex; flex-direction: column; gap: 6px; min-width: 0;}
 .kpi.main {background: #f6f9fe; border-color: #d7e6fb;}
